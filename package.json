@@ -6,6 +6,6 @@
   "license": "MIT",
   "scripts": {
     "start": "python3 server.py",
-    "test": "node test_songs.js && node test_chords.js && node test_detector.js && node test_strum.js && node test_strum.js small && node test_wait.js && node test_game.js riff 0"
+    "test": "node test_songs.js && node test_timings.js && node test_chords.js && node test_detector.js && node test_strum.js && node test_strum.js small && node test_wait.js && node test_game.js riff 0"
   }
 }

@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), D = Detector, SR = 48000, NAMES6 = ['E', 'A', 'D', 'G', 'B', 'e'], WHOLE = ['Low E', 'A', 'D', 'G', 'B', 'High e'];
-const DEF = { song: 'riff', level: 0, speed: 100, preset: 'rock', knobs: { ...PRESETS.rock }, monitor: true, auto: true, guard: true, boost: 45, gate: -82, guitar: 80, band: 60, guide: 35, flip: false, view: 'easy', mode: 'play', grow: true, lv: {}, mast: {}, top: {}, xp: 0, light: 0, input: '', sync: {}, help: false, school: {}, cents: [null, null, null, null, null, null], out: '' };
+const DEF = { song: 'riff', level: 0, speed: 100, preset: 'rock', knobs: { ...PRESETS.rock }, monitor: true, auto: true, guard: true, boost: 45, gate: -82, guitar: 80, band: 60, guide: 35, flip: false, view: 'easy', mode: 'play', grow: true, lv: {}, mast: {}, top: {}, xp: 0, light: 0, input: '', sync: {}, off: {}, help: false, school: {}, cents: [null, null, null, null, null, null], out: '' };
 let saved = {}; try { saved = JSON.parse(localStorage.garage || '{}'); } catch {}
 const S = { ...DEF, ...saved }, _ = S.boost > 56 && S.auto && (S.boost = 50), save = () => { try { localStorage.garage = JSON.stringify(S); } catch {} };
 if (S.v !== 3) { // songs now start at full speed and ease in through levels; older best scores become stars
@@ -60,9 +60,9 @@ $('connect').onclick = connect; const notice = t => { $('notice').textContent = 
 async function inputs() { const l = (await devs('audioinput')).filter(d => d.label && d.deviceId !== 'default'); $('in').replaceChildren(new Option('Rocksmith cable (automatic)', ''), ...l.map(d => new Option(d.label, d.deviceId))); $('in').value = l.some(d => d.deviceId === S.input) ? S.input : ''; }
 $('in').onchange = async e => { S.input = e.target.value; if (/built-?in|macbook|internal|microphone/i.test(e.target.selectedOptions[0].text) && S.monitor) { S.monitor = $('monitor').checked = false; apply(); notice('Using a microphone, so the amp sound is off to avoid feedback.'); } save(); if (stream) { stop(); stream.getTracks().forEach(t => { t.onended = null; t.stop(); }); stream = null; } await connect(); };
 async function outputs() {
-  const l = await devs('audiooutput'); $('out').replaceChildren(...l.map(d => new Option(d.label || 'Default', d.deviceId === 'default' ? '' : d.deviceId))); if (l.some(d => d.deviceId === S.out)) { $('out').value = S.out; await ctx.setSinkId?.(S.out).catch(() => {}); }
+  const l = await devs('audiooutput'); $('out').replaceChildren(...l.map(d => new Option(d.label || 'Default', d.deviceId === 'default' ? '' : d.deviceId))); if (l.some(d => d.deviceId === S.out)) { $('out').value = S.out; await ctx?.setSinkId?.(S.out).catch(() => {}); }
 }
-$('out').onchange = async e => { S.out = e.target.value; save(); try { await ctx.setSinkId(S.out); calm(); } catch (x) { notice('Could not switch the sound output: ' + x.message); } };
+$('out').onchange = async e => { S.out = e.target.value; save(); if (!ctx) return; try { await ctx.setSinkId(S.out); calm(); } catch (x) { notice('Could not switch the sound output: ' + x.message); } };
 const lag = () => inLag + (ctx.baseLatency || 0) + (ctx.outputLatency || 0);
 
 /* ---------- listening to the guitar ---------- */
@@ -104,10 +104,10 @@ function ranks() {
   $('ranklist').innerHTML = RANKS.map((q, i) => `<li class="${i <= r ? 'got' : ''}"><b>${q[1]}</b><span>${num(q[0])} points</span><small>${PRIZE[i] ? (i <= r ? 'Unlocked: ' : 'Unlocks ') + PRIZE[i] : ''}</small></li>`).join(''); $('rankxp').textContent = `You have ${num(S.xp)} points.`;
 }
 $('rank').onclick = () => { stop(); ranks(); $('ranks').showModal(); }; $('rshut').onclick = () => $('ranks').close(); $('lights').onchange = e => { S.light = +e.target.value; save(); ranks(); };
-const LEAD = { Famous: '<p class="dim">You play along to the original record. The video comes from YouTube, so this needs the internet. The first time, you tap the beat once so the notes line up.</p>' };
+const LEAD = { Famous: '<p class="dim">You play along to the original record. The video comes from YouTube, so this needs the internet. </p>' };
 function list() {
   $('kinds').innerHTML = ['Famous', 'My music', 'All', ...new Set(Songs.SONGS.map(s => s.kind))].map(k => `<button class="opt" data-k="${k}" aria-pressed="${k === kind}">${k}</button>`).join('');
-  $('mine').hidden = kind !== 'My music'; $('songs').innerHTML = (LEAD[kind] || '') + [1, 2, 3].map(d => { const l = ALL().filter(s => s.diff === d && (kind === 'All' || s.kind === kind)); return l.length ? `<h3>${HARD[d]}</h3><div class="cards">` + l.map(s => { const m = Math.max(0, ...(s.levels || [0]).map((_, i) => S.mast[key(s.id, i)] || 0)), n = starsOf(m); return `<button class="opt" data-s="${s.id}" aria-pressed="${s.id === S.song}"><b>${s.title}</b><small>${s.by}</small><small class="stars" aria-label="${n} of 5 stars">${starText(n)}</small></button>`; }).join('') + '</div>' : ''; }).join('');
+  $('mine').hidden = kind !== 'My music'; $('songs').innerHTML = (LEAD[kind] || '') + [1, 2, 3].map(d => { const l = ALL().filter(s => s.diff === d && (kind === 'All' || s.kind === kind)); return l.length ? `<h3>${HARD[d]}</h3><div class="cards">` + l.map(s => { const m = Math.max(0, ...(s.levels || [0]).map((_, i) => S.mast[key(s.id, i)] || 0)), n = starsOf(m); return `<button class="opt" data-s="${s.id}" aria-pressed="${s.id === S.song}"><b>${s.title}</b><small>${s.by}${s.yt && !s.timed ? '. You tap the beat first' : ''}</small><small class="stars" aria-label="${n} of 5 stars">${starText(n)}</small></button>`; }).join('') + '</div>' : ''; }).join('');
 }
 $('kinds').onclick = e => { if (e.target.dataset.k) { kind = e.target.dataset.k; list(); } }; $('choose').onclick = $('choose2').onclick = () => { stop(); list(); $('list').showModal(); }; $('shut').onclick = () => $('list').close(); for (const d of ['list', 'ranks', 'set']) $(d).onclick = e => { if (e.target === $(d)) $(d).close(); };
 const pick = id => { stop(); S.song = id; S.level = 0; load(); };
@@ -189,23 +189,28 @@ function waitHeard(b, t) {
 const posNow = () => T.deck ? T.deck.now() - zero() : T.paused ? T.pos : T.pos + (ctx.currentTime - T.at) * T.rate, posSeen = () => T.deck || T.paused ? posNow() : T.pos + (ctx.currentTime - (ctx.outputLatency || 0) - T.at) * T.rate;
 
 /* ---------- playing along to a recording ---------- */
-let deck, tube, tape, tubeId = '', taps = null, fixing = false; const zero = () => song.yt ? S.sync[song.id]?.at || 0 : 0;
-const record = f => { const s = { ...Famous.make(f, S.sync[f.id], S.sync[f.id]?.secs), rec: true }; return s; };
+let deck, tube, tape, tubeId = '', taps = null, fixing = false; const moved = () => S.off[song.id] ||= [0, 0], lined = () => song.timed || S.sync[song.id], zero = () => !song.yt ? 0 : song.timed ? (S.off[song.id] || [0, 0])[0] + (S.off[song.id] || [0, 0])[1] : S.sync[song.id]?.at || 0; // moved: [set by the player, found while playing]
+const record = f => f.timed ? { ...f, rec: true } : { ...Famous.make(f, S.sync[f.id], S.sync[f.id]?.secs), rec: true };
 // The panel next to the notes: the video in its own player, and the controls that line the notes up with it.
 function side() {
   const on = !!song.rec; $('side').hidden = !on; document.querySelector('.duo').classList.toggle('two', on); $('tube').hidden = !song.yt; taps = null; if (!song.yt && tube && tubeId) { tube.pause(); $('tube').replaceChildren(); tubeId = ''; tube = null; } if (on) sync(); if (song.yt && tubeId !== song.yt) $('tube').innerHTML = '<p class="dim">The video opens here when you press Play.</p>';
 }
 function sync() {
-  const y = song.yt && S.sync[song.id], names = [...new Set(song.chords.map(c => c.name))].slice(0, 8).join('  ');
+  if (song.timed) return syncTimed(); const y = song.yt && S.sync[song.id], names = [...new Set(song.chords.map(c => c.name))].slice(0, 8).join('  ');
   $('sync').innerHTML = `<h2>Chords: ${names}</h2>` + (!song.yt ? '<p class="dim">These chords were found by listening to your file. They are a good guess, not a perfect one.</p><button id="drop">Remove from the list</button>' : (song.whole ? '' : '<p class="dim">These chords cover most of the song. One section differs.</p>') + (taps ? `<p><b>Tap the beat.</b> Start on the first chord (${song.loop[0].name}) and keep tapping evenly.</p><button id="tap" class="hot big">${taps.length ? `${taps.length} of 8` : 'Tap here or press T'}</button>` : y ? `<details id="fix" ${fixing ? 'open' : ''}><summary>Notes not lined up?</summary><div class="row"><button data-y="one">First chord is now</button><button data-y="-1">◀ One beat</button><button data-y="1">One beat ▶</button><button data-y="tap">Tap again</button></div><label>Each chord lasts <select id="ylen"><option value=".5">half as long</option><option value="1">normal</option><option value="2">twice as long</option></select></label></details>` : '<p class="dim">Press Play. When the first chord starts, tap along with the beat 8 times.</p>')) + '<label class="check"><input type="checkbox" id="help"> Play the chords quietly for me</label>';
   if ($('fix')) $('fix').ontoggle = e => fixing = e.target.open;
   if ($('ylen')) { $('ylen').value = y.x || 1; $('ylen').onchange = e => { S.sync[song.id].x = +e.target.value; resync(); }; } $('help').checked = S.help; $('help').onchange = e => { S.help = e.target.checked; save(); if (T && T.deck) fillRec(); };
 }
+// Songs with exact timings only need moving when the video starts a little earlier or later than the record.
+function syncTimed() {
+  $('sync').innerHTML = `<h2>Chords: ${[...new Set(song.chords.map(c => c.name))].slice(0, 8).join('  ')}</h2>` + (taps ? `<p><b>Listen, and tap each time the chord changes.</b></p><button id="tap" class="hot big">${taps.length ? `${taps.length} of 5` : 'Tap here or press T'}</button><button data-y="stop">Cancel</button>` : `<p class="dim">Every chord comes at the moment it has on the record.</p><details id="fix" ${fixing ? 'open' : ''}><summary>Notes not lined up?</summary><div class="row"><button data-y="-1">Notes sooner</button><button data-y="1">Notes later</button><button data-y="tap">Tap the chord changes</button></div><p class="dim">${Math.abs(zero()) < .02 ? 'Not moved.' : `Moved ${Math.abs(zero()).toFixed(1)} seconds ${zero() > 0 ? 'later' : 'sooner'}.`}</p></details>`) + '<label class="check"><input type="checkbox" id="help"> Play the chords quietly for me</label>';
+  if ($('fix')) $('fix').ontoggle = e => fixing = e.target.open; $('help').checked = S.help; $('help').onchange = e => { S.help = e.target.checked; save(); if (T && T.deck) fillRec(); };
+}
 $('sync').onpointerdown = e => { if (e.target.id === 'tap') tap(); };
-$('sync').onclick = e => { const k = e.target.dataset.y; if (e.target.id === 'drop') { stop(); const id = song.id; Own.remove(id).then(() => { OWN.splice(OWN.findIndex(o => o.id === id), 1); pick('riff'); }); return; } if (!k) return; const y = S.sync[song.id], loop = song.loopLen * y.spb; if (k === 'tap') { taps = []; if (!T) return start('play'); const held = T.paused; beginTap(); if (held) resume(); return; } if (!T || !T.deck) return; if (k === 'one') { const now = T.deck.now() - .12, n = Math.round((now - y.at) / loop); y.at = now - n * loop; while (y.at < -.05) y.at += loop; } else y.at += k * y.spb; if (y.at < 0) y.at += loop; resync(); };
+$('sync').onclick = e => { const k = e.target.dataset.y; if (e.target.id === 'drop') { stop(); const id = song.id; Own.remove(id).then(() => { OWN.splice(OWN.findIndex(o => o.id === id), 1); pick('riff'); }); return; } if (!k) return; if (song.timed) { if (k === 'stop') { taps = null; return sync(); } if (k === 'tap') { if (!T) start('listen').then(() => { taps = []; sync(); }); else { taps = []; if (T.paused) resume(false), T.deck.play(); sync(); } return; } S.off[song.id] = [Math.round((zero() + k * .1) * 100) / 100, 0]; return resync(); } const y = S.sync[song.id], loop = song.loopLen * y.spb; if (k === 'tap') { taps = []; if (!T) return start('play'); const held = T.paused; beginTap(); if (held) resume(); return; } if (!T || !T.deck) return; if (k === 'one') { const now = T.deck.now() - .12, n = Math.round((now - y.at) / loop); y.at = now - n * loop; while (y.at < -.05) y.at += loop; } else y.at += k * y.spb; if (y.at < 0) y.at += loop; resync(); };
 // The notes move but the record keeps playing. Everything already behind stays scored.
 function resync() { save(); const was = T, L = S.level; if (was) { keepLevel(was); song = record(ALL().find(s => s.id === song.id)); prepare(); S.level = L; joinRec(was); } else load(); sync(); }
-const prepare = () => { song.levels.forEach(l => Arrange.strokes(l.notes, song.bpb)); song.at = b => b * song.spb; song.beat = t => t / song.spb; song.ct = song.chords.map(c => ({ t: song.at(c.b), z: song.at(c.b + c.d), name: c.name })); };
+const prepare = () => { song.levels.forEach(l => Arrange.strokes(l.notes, song.bpb)); if (!song.timed) { song.at = b => b * song.spb; song.beat = t => t / song.spb; } song.ct = song.chords.map(c => ({ t: song.at(c.b), z: song.at(c.b + c.d), name: c.name })); };
 function joinRec(was) { const from = was.deck.now() - zero() + .6, ev = notesAt(was.lv); for (const e of ev) if (e.t < from) e.state = 'skip'; scorer = was.listen ? null : new Scorer(ev, { cents: S.cents.map(c => c || 0), from }); T = { ...was, a: 0, z: song.length, ev: scorer ? scorer.ev : ev, base: undefined, tapping: false, last: [], run: 0 }; fillRec(); pips(T.lv); loopDraw(); }
 const fillRec = () => { const p = posNow(); T.list = S.help || (T.listen && song.own) ? T.ev.filter(e => e.need <= 2).map(e => ({ t: e.t, d: e.d, up: e.up, n: midis(e.full) })) : []; T.next = T.list.findIndex(e => e.t > p); if (T.next < 0) T.next = T.list.length; };
 async function beginRec(a, z, L, ev, listen) {
@@ -214,7 +219,7 @@ async function beginRec(a, z, L, ev, listen) {
     if (song.yt) { tube ||= watch(new Tube($('tube'))); deck = tube; if (tubeId !== song.yt) { tubeId = ''; await deck.load(song.yt); tubeId = song.yt; } }
     else { tape ||= watch(new Tape(ctx, master)); deck = tape; if (deck.id !== song.id) { await deck.load(song.blob); deck.id = song.id; } }
   } catch (e) { modes(); notice(`${e.message} Pick another song, or play one of the built-in songs.`); return card(); }
-  if (song.id !== id) return; const y = S.sync[song.id]; if (song.yt && y && Math.abs((y.secs || 0) - deck.secs) > 2 && deck.secs) { y.secs = deck.secs; save(); song = record(ALL().find(s => s.id === id)); prepare(); [a, z] = range(); ev = notesAt(L); scorer = listen ? null : new Scorer(ev, { cents: S.cents.map(c => c || 0) }); }
+  if (song.id !== id) return; const y = lined(); if (song.yt && !song.timed && y && Math.abs((y.secs || 0) - deck.secs) > 2 && deck.secs) { y.secs = deck.secs; save(); song = record(ALL().find(s => s.id === id)); prepare(); [a, z] = range(); ev = notesAt(L); scorer = listen ? null : new Scorer(ev, { cents: S.cents.map(c => c || 0) }); }
   $('card').hidden = true; T = { deck, rate: 1, a, z, lv: L, pts: 0, run: 0, last: [], hold: -1e9, ev: scorer ? scorer.ev : ev, listen, list: [], next: 0 };
   deck.volume(Math.pow(S.band / 100, song.yt ? 1 : 1.6)); deck.speed(S.speed / 100); deck.seek(song.yt && !y ? 0 : Math.max(0, a + zero() - 6 * song.spb)); await deck.play(); if (song.yt && !y) beginTap(); pips(L); hud(); modes(); if (y || song.own) fillRec();
   clearInterval(timer); timer = setInterval(() => {
@@ -224,12 +229,21 @@ async function beginRec(a, z, L, ev, listen) {
 }
 function beginTap() { taps = []; T.tapping = true; $('call').textContent = ''; sync(); say('Tap the beat from the first chord', '#ffb054', 2500); }
 function tap() {
-  if (!taps || !T || !T.deck || !T.deck.clock.run) return; const t = T.deck.now(); if (taps.length && t - taps[taps.length - 1] > 3) taps = []; taps.push(t); if (taps.length < 8) return sync();
+  if (!taps || !T || !T.deck || !T.deck.clock.run) return; const t = T.deck.now(); if (song.timed) return tapTimed(t); if (taps.length && t - taps[taps.length - 1] > 3) taps = []; taps.push(t); if (taps.length < 8) return sync();
   const f = Famous.fitTaps(taps, song.bpm), was = T; taps = null; if (f.err > .09) { say('A bit uneven. Try once more', '#ff7a66', 1500); return beginTap(); } S.sync[song.id] = { at: Math.max(0, f.at), spb: f.spb, x: S.sync[song.id]?.x || 1, secs: was.deck.secs }; T = null; resyncFrom(was); say(`Got it: ${Math.round(60 / f.spb)} beats a minute`, '#7be08f', 1400);
+}
+function tapTimed(t) {
+  if (taps.length && t - taps[taps.length - 1] < .25) return; taps.push(t); if (taps.length < 5) return sync(); const f = Famous.fitChanges(taps, song.ct); taps = null;
+  if (f.err > .18) { say('That did not fit the chords. Try once more', '#ff7a66', 1800); taps = []; return sync(); } S.off[song.id] = [Math.round(f.off * 100) / 100, 0]; resync(); say('Lined up', '#7be08f', 1400);
 }
 function resyncFrom(was) { save(); song = record(ALL().find(s => s.id === song.id)); prepare(); joinRec(was); sync(); }
 // Live bands speed up and slow down. Once the player is locked in, the notes follow the way they play.
-function follow() { if (!T.deck || !song.yt || !scorer.sure || scorer.hits < 6) return; if (T.base === undefined) return T.base = scorer.shift; const d = scorer.shift - T.base; if (Math.abs(d) < .02) return; S.sync[song.id].at += d * .5; scorer.shift -= d * .5; }
+// With exact timings only a small constant gap is possible, so that is moved once the player is locked in, by a third of a second at most.
+function follow() {
+  if (!T.deck || !song.yt || !scorer.sure || scorer.hits < 6) return;
+  if (song.timed) { const d = scorer.shift, m = moved(), to = Math.max(-.35, Math.min(.35, m[1] + d * .5)), by = to - m[1]; if (Math.abs(d) < .04 || Math.abs(by) < .005) return; m[1] = to; scorer.shift -= by; scorer.off = scorer.off.map(x => x - by); return; }
+  if (T.base === undefined) return T.base = scorer.shift; const d = scorer.shift - T.base; if (Math.abs(d) < .02) return; S.sync[song.id].at += d * .5; scorer.shift -= d * .5;
+}
 // Adds points to the total and says what they unlocked.
 function earn(p) { const a = rankOf(S.xp); S.xp += Math.round(p); const b = rankOf(S.xp); save(); ranks(); return b > a ? `<p class="rankup">New rank: ${RANKS[b][1]}. You unlocked ${PRIZE.slice(a + 1, b + 1).join(', ')}.</p>` : ''; }
 function done(html, buttons) { modes(); const c = $('card'); c.hidden = false; c.innerHTML = html + '<div class="row"></div>'; buttons.forEach(([t, f], i) => { const b = document.createElement('button'); b.textContent = t; if (!i) b.className = 'hot'; b.onclick = f; c.lastChild.append(b); }); draw(); }
