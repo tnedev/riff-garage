@@ -81,7 +81,7 @@ function howled(db) {
 const calm = () => cap && cap.port.postMessage('reset');
 function feed(b, t) {
   ring.copyWithin(0, b.length); ring.set(b, ring.length - b.length); level = D.rms(ring.subarray(4096 - 1024)); const db = 20 * Math.log10(level + 1e-9);
-  if (view === 'school') School.hear(b, t); else if (T && T.wait) waitHeard(b, t); else if (T && T.deck && !T.deck.clock.run) ; else if (T && scorer && !T.listen && !T.tapping) { const now = posNow() + (t - ctx.currentTime - lag()) * T.rate; if (take.length < 9000) take.push({ b, t: +now.toFixed(3) }); for (const n of scorer.feed(b, now, T.rate)) if (T) judged(n); }
+  if (view === 'school') School.hear(b, t); else if (T && T.paused) ; else if (T && T.wait) waitHeard(b, t); else if (T && T.deck && !T.deck.clock.run) ; else if (T && scorer && !T.listen && !T.tapping) { const now = posNow() + (t - ctx.currentTime - lag()) * T.rate; if (take.length < 9000) take.push({ b, t: +now.toFixed(3) }); for (const n of scorer.feed(b, now, T.rate)) if (T) judged(n); }
   if (++tick % 3 || db < -86) return; const p = D.pitch(ring.subarray(4096 - 2048), SR); if (!p) { same = 0; return; } same = p.midi === lastM ? same + 1 : 1; lastM = p.midi;
   if (same > 1) { $('heard').textContent = p.name; heardAt = performance.now(); } if (view === 'tuner' && p.clarity > .93) tune(p, db);
 }
@@ -129,12 +129,22 @@ const range = () => { const s = song.sections[$('loop').value]; return s && $('l
 
 /* ---------- playing ---------- */
 const multOf = n => n >= 30 ? 4 : n >= 20 ? 3 : n >= 10 ? 2 : 1;
-function modes() { document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', !!T && b.dataset.m === S.mode)); $('go').hidden = $('again').hidden = !T; }
+function modes() { document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', !!T && b.dataset.m === S.mode)); $('go').hidden = $('again').hidden = $('pause').hidden = !T; $('pause').textContent = T && T.paused ? 'Resume' : 'Pause'; if (!(T && T.paused) && $('call').textContent === 'Paused') say('', '', 1); }
 async function start(m) { if (T) stop(); S.mode = m; save(); await play(); } // m: listen, wait or play
 document.querySelector('.modes').onclick = e => { const m = e.target.dataset.m; if (m) start(m); };
 async function play() {
   if (T) return stop(); if (S.mode === 'listen') { await engine(); return begin(); } if (!stream && !window.TESTING) await connect(); if (!ctx || (!stream && !window.TESTING)) return; begin();
 }
+// Pause freezes the song, the score and the streak. Resume goes back one bar, so there is time to get the hands ready.
+function pause() {
+  if (!T || T.paused) return; if (!T.wait && !T.deck) T.pos = posNow(); T.paused = performance.now(); T.deck?.pause(); band.stop(); modes(); say('Paused', '#ffb054', 0);
+}
+function resume(back = true) {
+  if (!T || !T.paused) return; const bar = back && !T.tapping ? song.bpb * song.spb : 0; T.paused = 0; take = []; if (scorer) scorer.onsets = []; say('', '', 1);
+  if (T.wait) T.last = performance.now(); else if (T.deck) { if (bar) T.deck.seek(Math.max(0, T.deck.now() - bar)); if (T.tapping) { taps = []; sync(); } else fillRec(); if (back) T.deck.play(); } else { T.pos = Math.max(T.a - bar, T.pos - bar); T.at = ctx.currentTime + .15; T.next = T.list.findIndex(e => e.b * song.spb >= T.pos - .001); if (T.next < 0) T.next = T.list.length; } modes();
+}
+// The video has its own pause button, and headphones have one too.
+const watch = d => { d.onstate = s => { if (!T || T.deck !== d) return; if (s === 2) setTimeout(() => { if (T && T.deck === d && d.halted) pause(); }, 300); else if (s === 1 && T.paused && performance.now() - T.paused > 500) resume(false); }; return d; };
 const midis = n => n.map(x => Songs.OPEN[x.s] + x.f);
 function begin() {
   const [a, z] = range(), rate = S.speed / 100, spb = song.spb, bpb = song.bpb, listen = S.mode === 'listen', L = T && T.lv ? T.lv : startLevel(); if (T) band.stop(); clearInterval(timer); take = [];
@@ -143,7 +153,7 @@ function begin() {
   const lead = T.ev.map(e => ({ b: e.t / spb, d: e.d / spb, e })), tune = song.levels[S.level].backing ? song.levels[song.leadPart || 0].notes.map(n => ({ b: n.b, d: n.d, k: 'tune', n: midis(n.n) })) : [], count = listen ? [] : [...Array(bpb).keys()].map(i => ({ b: a / spb - bpb + i, k: 'click', hi: i === 0 }));
   T.list = [...count, ...[...song.band, ...lead, ...tune].filter(e => e.b * spb >= a - .01 && e.b * spb < z - .01)].sort((x, y) => x.b - y.b); pips(L); hud(); modes();
   const pump = () => {
-    if (!T) return; const lim = posNow() + .18 * T.rate;
+    if (!T || T.paused) return; const lim = posNow() + .18 * T.rate;
     while (T.next < T.list.length && T.list[T.next].b * spb < lim) { let e = T.list[T.next++]; const at = Math.max(ctx.currentTime, T.at + (e.b * spb - T.pos) / T.rate); if (e.e) { if (song.levels[S.level].backing && e.e.state === 'ghost') continue; e = { d: e.d, k: T.listen || e.e.state === 'ghost' ? 'tune' : 'guide', n: midis(T.listen ? e.e.full : e.e.state === 'ghost' ? e.e.full : e.e.n) }; } band.play(e, at, spb / T.rate); } // the band plays every note that is not yours yet
     if (posNow() > T.z + .45 * T.rate) finish();
   }; pump(); timer = setInterval(pump, 25); loopDraw();
@@ -177,7 +187,7 @@ function waitHeard(b, t) {
   n.state = 'hit'; road.flash(n, true); scorer.streak++; T.pts += 20 * n.n.length; T.i = nextWait(T.i + 1); hud(); if (T.i < T.ev.length) return;
   if ($('loop').value !== '') { earn(T.pts); return begin(); } const p = T.pts; T = null; band.stop(); const up = earn(p); done(`<h1>You played every note</h1><p>${num(p)} points. Now play it in time with the band.</p>${up}`, [['Play', () => start('play')], ['Wait for me again', () => start('wait')]]);
 }
-const posNow = () => T.deck ? T.deck.now() - zero() : T.pos + (ctx.currentTime - T.at) * T.rate, posSeen = () => T.deck ? posNow() : T.pos + (ctx.currentTime - (ctx.outputLatency || 0) - T.at) * T.rate;
+const posNow = () => T.deck ? T.deck.now() - zero() : T.paused ? T.pos : T.pos + (ctx.currentTime - T.at) * T.rate, posSeen = () => T.deck || T.paused ? posNow() : T.pos + (ctx.currentTime - (ctx.outputLatency || 0) - T.at) * T.rate;
 
 /* ---------- playing along to a recording ---------- */
 let deck, tube, tape, tubeId = '', taps = null; const zero = () => song.yt ? S.sync[song.id]?.at || 0 : 0;
@@ -192,7 +202,7 @@ function sync() {
   if ($('ylen')) { $('ylen').value = y.x || 1; $('ylen').onchange = e => { S.sync[song.id].x = +e.target.value; resync(); }; } $('help').checked = S.help; $('help').onchange = e => { S.help = e.target.checked; save(); if (T && T.deck) fillRec(); };
 }
 $('sync').onpointerdown = e => { if (e.target.id === 'tap') tap(); };
-$('sync').onclick = e => { const k = e.target.dataset.y; if (e.target.id === 'drop') { stop(); const id = song.id; Own.remove(id).then(() => { OWN.splice(OWN.findIndex(o => o.id === id), 1); pick('riff'); }); return; } if (!k) return; const y = S.sync[song.id], loop = song.loopLen * y.spb; if (k === 'tap') { taps = []; if (!T) return start('play'); return beginTap(); } if (!T || !T.deck) return; if (k === 'one') { const now = T.deck.now() - .12, n = Math.round((now - y.at) / loop); y.at = now - n * loop; while (y.at < -.05) y.at += loop; } else y.at += k * y.spb; if (y.at < 0) y.at += loop; resync(); };
+$('sync').onclick = e => { const k = e.target.dataset.y; if (e.target.id === 'drop') { stop(); const id = song.id; Own.remove(id).then(() => { OWN.splice(OWN.findIndex(o => o.id === id), 1); pick('riff'); }); return; } if (!k) return; const y = S.sync[song.id], loop = song.loopLen * y.spb; if (k === 'tap') { taps = []; if (!T) return start('play'); const held = T.paused; beginTap(); if (held) resume(); return; } if (!T || !T.deck) return; if (k === 'one') { const now = T.deck.now() - .12, n = Math.round((now - y.at) / loop); y.at = now - n * loop; while (y.at < -.05) y.at += loop; } else y.at += k * y.spb; if (y.at < 0) y.at += loop; resync(); };
 // The notes move but the record keeps playing. Everything already behind stays scored.
 function resync() { save(); const was = T, L = S.level; if (was) { keepLevel(was); song = record(ALL().find(s => s.id === song.id)); prepare(); S.level = L; joinRec(was); } else load(); sync(); }
 const prepare = () => { song.at = b => b * song.spb; song.beat = t => t / song.spb; song.ct = song.chords.map(c => ({ t: song.at(c.b), z: song.at(c.b + c.d), name: c.name })); };
@@ -201,14 +211,14 @@ const fillRec = () => { const p = posNow(); T.list = S.help || (T.listen && song
 async function beginRec(a, z, L, ev, listen) {
   notice(''); $('card').hidden = false; $('card').innerHTML = `<h1>${song.title}</h1><p>Opening the ${song.yt ? 'video' : 'file'}…</p>`; const id = song.id;
   try {
-    if (song.yt) { tube ||= new Tube($('tube')); deck = tube; if (tubeId !== song.yt) { tubeId = ''; await deck.load(song.yt); tubeId = song.yt; } }
-    else { tape ||= new Tape(ctx, master); deck = tape; if (deck.id !== song.id) { await deck.load(song.blob); deck.id = song.id; } }
+    if (song.yt) { tube ||= watch(new Tube($('tube'))); deck = tube; if (tubeId !== song.yt) { tubeId = ''; await deck.load(song.yt); tubeId = song.yt; } }
+    else { tape ||= watch(new Tape(ctx, master)); deck = tape; if (deck.id !== song.id) { await deck.load(song.blob); deck.id = song.id; } }
   } catch (e) { modes(); notice(`${e.message} Pick another song, or play one of the built-in songs.`); return card(); }
   if (song.id !== id) return; const y = S.sync[song.id]; if (song.yt && y && Math.abs((y.secs || 0) - deck.secs) > 2 && deck.secs) { y.secs = deck.secs; save(); song = record(ALL().find(s => s.id === id)); prepare(); [a, z] = range(); ev = notesAt(L); scorer = listen ? null : new Scorer(ev, { cents: S.cents.map(c => c || 0) }); }
   $('card').hidden = true; T = { deck, rate: 1, a, z, lv: L, pts: 0, run: 0, last: [], hold: -1e9, ev: scorer ? scorer.ev : ev, listen, list: [], next: 0 };
   deck.volume(Math.pow(S.band / 100, song.yt ? 1 : 1.6)); deck.speed(S.speed / 100); deck.seek(song.yt && !y ? 0 : Math.max(0, a + zero() - 6 * song.spb)); await deck.play(); if (song.yt && !y) beginTap(); pips(L); hud(); modes(); if (y || song.own) fillRec();
   clearInterval(timer); timer = setInterval(() => {
-    if (!T || !T.deck) return; T.rate = T.deck.clock.rate || 1; const p = posNow(); if (T.deck.clock.run && !T.tapping) while (T.next < T.list.length && T.list[T.next].t < p + .15 * T.rate) { const e = T.list[T.next++]; if (e.t > p - .1) band.play({ k: 'guide', d: Math.min(2, e.d / song.spb), n: e.n }, ctx.currentTime + Math.max(0, (e.t - p) / T.rate), song.spb / T.rate); }
+    if (!T || !T.deck || T.paused) return; T.rate = T.deck.clock.rate || 1; const p = posNow(); if (T.deck.clock.run && !T.tapping) while (T.next < T.list.length && T.list[T.next].t < p + .15 * T.rate) { const e = T.list[T.next++]; if (e.t > p - .1) band.play({ k: 'guide', d: Math.min(2, e.d / song.spb), n: e.n }, ctx.currentTime + Math.max(0, (e.t - p) / T.rate), song.spb / T.rate); }
     if (!T.tapping && (p > T.z + .45 || T.deck.ended)) finish();
   }, 25); loopDraw();
 }
@@ -244,16 +254,18 @@ function card() {
   done(`<h1>${song.title}</h1><p>${l.name}. ${l.hint}.</p><p>You start with ${levels()[L]}. ${S.grow && L < 6 ? 'More comes in as you hit them.' : ''}</p>${S.top[k] ? `<p><span class="stars">${starText(starsOf(S.mast[k] || 0))}</span> Best: ${num(S.top[k])} points.</p>` : ''}${un ? '<p>Check your tuning first, so the game knows your strings.</p>' : off ? `<p>${off} string${off > 1 ? 's are' : ' is'} well out of tune.</p>` : ''}`,
     [['Play', () => start('play')], ['Listen first', () => start('listen')], ['Wait for me', () => start('wait')], ...(un || off ? [['Open tuner', async () => { show('tuner'); if (!stream) await connect(); }]] : [])]);
 }
-let sayT; function say(t, col, ms = 350) { const c = $('call'); c.textContent = t; c.style.color = col; c.style.transition = 'none'; c.style.opacity = 1; clearTimeout(sayT); sayT = setTimeout(() => { c.style.transition = 'opacity .35s'; c.style.opacity = 0; }, ms); }
-$('go').onclick = play; $('again').onclick = () => { if (T) { const t = T; keepLevel(t); if (!t.listen) earn(t.pts); T = null; band.stop(); begin(); } else play(); }; $('speed').value = S.speed; $('speedv').textContent = S.speed + '%'; $('speed').oninput = e => { S.speed = +e.target.value; $('speedv').textContent = S.speed + '%'; save(); }; $('speed').onchange = () => { if (T) $('again').onclick(); }; $('loop').onchange = () => { if (T) $('again').onclick(); else { events = notesAt(startLevel()); draw(); } };
-addEventListener('keydown', e => { if (e.code === 'KeyT' && taps && !e.repeat) { e.preventDefault(); return tap(); } if (e.code === 'Space' && !/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName) && view === 'play') { e.preventDefault(); play(); } });
+let sayT; function say(t, col, ms = 350) { const c = $('call'); c.textContent = t; c.style.color = col; c.style.transition = 'none'; c.style.opacity = 1; clearTimeout(sayT); if (ms) sayT = setTimeout(() => { c.style.transition = 'opacity .35s'; c.style.opacity = 0; }, ms); }
+$('go').onclick = play; $('pause').onclick = () => T && T.paused ? resume() : pause(); $('again').onclick = () => { if (T) { const t = T; keepLevel(t); if (!t.listen) earn(t.pts); T = null; band.stop(); begin(); } else play(); }; $('speed').value = S.speed; $('speedv').textContent = S.speed + '%'; $('speed').oninput = e => { S.speed = +e.target.value; $('speedv').textContent = S.speed + '%'; save(); }; $('speed').onchange = () => { if (T) $('again').onclick(); }; $('loop').onchange = () => { if (T) $('again').onclick(); else { events = notesAt(startLevel()); draw(); } };
+addEventListener('keydown', e => { if (e.code === 'KeyT' && taps && !e.repeat) { e.preventDefault(); return tap(); } if (e.code === 'Space' && !/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName) && view === 'play') { e.preventDefault(); T ? $('pause').onclick() : play(); } });
+// A clicked button gives the space bar back to Pause.
+addEventListener('click', e => { if (e.detail && view === 'play') e.target.closest?.('button')?.blur(); });
 function draw() {
   if (view !== 'play') return; const easy = S.view === 'easy', ev = T ? T.ev : events, first = events.find(e => e.state === 'wait'), p = T ? (T.wait ? T.pos : posSeen()) : first ? first.t - song.spb : 0; $('tab').hidden = easy; $('road').className = easy ? 'easy' : '';
   const cn = song.ct.find(c => c.z > p + .02), cx = song.ct[song.ct.indexOf(cn) + 1]; $('chordbox').hidden = easy; if (!easy) { $('chord').textContent = cn ? cn.name : ''; $('chordnext').textContent = cx ? 'then ' + cx.name : 'chord'; } const rt = T && T.deck ? T.rate : S.speed / 100;
   if (easy) reader.draw($('road'), T && T.tapping ? [] : ev, T && T.tapping ? 0 : p, rt, song, S.flip, T && T.wait); else road.draw(ev, p, S.speed / 100, song.spb, S.flip, song.bpb);
 }
 $('look').value = S.view; $('look').onchange = e => { S.view = e.target.value; save(); draw(); };
-function loopDraw() { if (!T) return; const me = T; if (T.wait) waitStep(); draw(); requestAnimationFrame(() => { if (T === me) loopDraw(); }); }
+function loopDraw() { if (!T) return; const me = T; if (T.wait && !T.paused) waitStep(); draw(); requestAnimationFrame(() => { if (T === me) loopDraw(); }); }
 setInterval(() => { $('lvl').style.width = Math.max(0, Math.min(100, (20 * Math.log10(level + 1e-9) + 90) * 1.7)) + '%'; if (performance.now() - heardAt > 900) $('heard').textContent = '–'; if (ctx && view === 'amp') $('delay').textContent = `Delay from string to speaker: about ${Math.round(lag() * 1000)} ms. Wired headphones or the Mac speakers are best. Bluetooth is too slow to play along with.`; }, 80);
 // The player's own files
 $('addown').onclick = () => $('ownfile').click(); $('ownfile').onchange = async e => {

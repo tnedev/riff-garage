@@ -28,7 +28,7 @@ cd riff-garage
 python3 server.py
 ```
 
-Open http://localhost:8792, press **Connect guitar**, tune up, and play. Wired headphones or speakers work best, because Bluetooth adds too much delay.
+Open http://localhost:8792, press **Connect guitar**, tune up, and play. The space bar pauses. Wired headphones or speakers work best, because Bluetooth adds too much delay.
 
 ## How it works
 

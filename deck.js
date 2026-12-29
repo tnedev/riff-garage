@@ -15,15 +15,15 @@
       this.id = id; await ready(); this.p?.destroy(); const d = document.createElement('div'); this.box.replaceChildren(d);
       await new Promise((ok, no) => { const late = setTimeout(() => no(new Error('The video did not load.')), 15000); this.p = new YT.Player(d, { width: '100%', height: '100%', videoId: id, playerVars: { playsinline: 1, rel: 0, origin: location.origin }, events: { onReady: () => { clearTimeout(late); ok(); }, onError: e => { clearTimeout(late); this.error = e.data; const er = new Error(e.data === 101 || e.data === 150 ? 'The owner does not allow this video outside YouTube.' : e.data === 100 ? 'This video is no longer on YouTube.' : `YouTube could not play this video (code ${e.data}).`); no(er); this.onerror?.(er); }, onStateChange: e => { this.ended = e.data === 0; this.onstate?.(e.data); } } }); const f = this.box.querySelector('iframe'); if (f) f.referrerPolicy = 'strict-origin-when-cross-origin'; });
     }
-    get playing() { return this.p?.getPlayerState?.() === 1; } get secs() { return this.p?.getDuration?.() || 0; }
+    get halted() { return this.p?.getPlayerState?.() === 2; } get playing() { return this.p?.getPlayerState?.() === 1; } get secs() { return this.p?.getDuration?.() || 0; }
     tick() { if (this.p?.getCurrentTime) this.clock.see(this.p.getCurrentTime(), this.rate = this.p.getPlaybackRate?.() || 1, this.playing); }
     now() { this.tick(); return this.clock.now(); } play() { this.ended = false; this.p.playVideo(); } pause() { this.p?.pauseVideo?.(); } seek(t) { this.ended = false; this.clock.jump(t); this.p.seekTo(t, true); }
     speed(r) { const l = this.p.getAvailablePlaybackRates?.() || [1]; this.p.setPlaybackRate(l.reduce((a, b) => Math.abs(b - r) < Math.abs(a - r) ? b : a)); } volume(v) { this.p?.setVolume?.(v * 100); }
   }
   class Tape { // the user's own file
-    constructor(ctx, out) { this.el = new Audio(); this.el.preservesPitch = true; this.g = ctx.createGain(); ctx.createMediaElementSource(this.el).connect(this.g); this.g.connect(out); this.clock = new Clock(); }
+    constructor(ctx, out) { this.el = new Audio(); this.el.preservesPitch = true; this.g = ctx.createGain(); ctx.createMediaElementSource(this.el).connect(this.g); this.g.connect(out); this.clock = new Clock(); this.el.onpause = () => this.onstate?.(2); this.el.onplaying = () => this.onstate?.(1); }
     async load(blob) { if (this.url) URL.revokeObjectURL(this.url); this.el.src = this.url = URL.createObjectURL(blob); await new Promise((ok, no) => { this.el.oncanplay = ok; this.el.onerror = () => no(new Error('This file could not be played.')); }); }
-    get playing() { return !this.el.paused && !this.el.ended; } get secs() { return this.el.duration || 0; } get ended() { return this.el.ended; }
+    get halted() { return this.el.paused && !this.el.ended; } get playing() { return !this.el.paused && !this.el.ended; } get secs() { return this.el.duration || 0; } get ended() { return this.el.ended; }
     tick() { this.clock.see(this.el.currentTime, this.el.playbackRate, this.playing); } now() { this.tick(); return this.clock.now(); }
     play() { return this.el.play(); } pause() { this.el.pause(); } seek(t) { this.clock.jump(t); this.el.currentTime = t; } speed(r) { this.el.playbackRate = r; } volume(v) { this.g.gain.value = v * 3; } // the shared output runs at a third
   }
