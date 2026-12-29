@@ -1,6 +1,6 @@
 // Simulated guitarist: plays each chart quietly, out of tune and with uneven timing, then checks the score.
 // Run: node test_game.js [song] [part] [difficulty 1-6]
-const { SONGS, OPEN } = require('./songs.js'), { Scorer } = require('./scorer.js'), D = require('./detector.js'), C = require('./chords.js'), sr = 48000;
+const { SONGS, OPEN } = require('./songs.js'), { Scorer } = require('./scorer.js'), D = require('./detector.js'), C = require('./chords.js'), A = require('./arrange.js'), sr = 48000;
 let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 * 2 - 1;
 const CENTS = [-60, -35, -15, -8, -8, -40];
 function string(x, at, len, midi, gain) { // Karplus-Strong pluck, stops when the string is played again
@@ -10,7 +10,7 @@ function string(x, at, len, midi, gain) { // Karplus-Strong pluck, stops when th
 }
 function play(ev, secs, { shift = 0, late = 0, jitter = .03 } = {}) {
   const x = new Float32Array(sr * secs), at = ev.map(e => Math.round((e.t + late + jitter * rnd()) * sr));
-  ev.forEach((e, i) => { const end = at[i + 1] || at[i] + e.d * sr; for (const [k, n] of e.n.entries()) string(x, at[i] + (e.strum ? k * 330 : 0), Math.min(end - at[i], e.d * sr * 1.1), OPEN[n.s] + n.f + shift + CENTS[n.s] / 100, .0011); });
+  ev.forEach((e, i) => { const end = at[i + 1] || at[i] + e.d * sr; for (const [k, n] of e.n.entries()) string(x, at[i] + (e.strum ? (e.up ? e.n.length - 1 - k : k) * 330 : 0), Math.min(end - at[i], e.d * sr * 1.1), OPEN[n.s] + n.f + shift + CENTS[n.s] / 100, .0011); });
   for (let i = 0; i < x.length; i++) x[i] = Math.round(x[i] * 32768 + rnd() * .5) / 32768; // 16-bit cable at the level measured on the real guitar
   return x;
 }
@@ -18,7 +18,7 @@ function score(ev, x) { const s = new Scorer(ev, { sr, cents: CENTS }); let ms =
 let fail = 0; const pick = process.argv.slice(2);
 for (const song of SONGS) for (const [li, lv] of song.levels.entries()) {
   if (pick[0] && (pick[0] !== song.id || +pick[1] !== li)) continue;
-  const hard = +pick[2] || 6, all = lv.notes.filter(e => e.need <= hard).map(e => ({ t: e.b * song.spb, d: e.d * song.spb, ...(e.ch ? { ch: e.ch, ...C.atLevel(e.ch, hard) } : { n: hard >= 5 ? e.n : [e.n[0]] }) }));
+  A.strokes(lv.notes, song.bpb); const hard = +pick[2] || 6, all = lv.notes.filter(e => e.need <= hard).map(e => ({ up: e.up, t: e.b * song.spb, d: e.d * song.spb, ...(e.ch ? { ch: e.ch, ...C.atLevel(e.ch, hard, e.up) } : { n: hard >= 5 ? e.n : [e.n[0]] }) }));
   for (const e of lv.notes) for (const n of e.n) if (n.s < 0 || n.s > 5 || n.f < 0 || n.f > 12 || !Number.isFinite(n.f)) throw Error('bad note ' + JSON.stringify(e));
   const t0 = all[0].t - 1, ev = all.map(e => ({ ...e, t: e.t - t0 })).filter(e => e.t < 24), secs = 26;
   const good = score(ev, play(ev, secs)), off = score(ev, play(ev, secs, { shift: 1 })), late = score(ev, play(ev, secs, { late: .3 })), none = score(ev, play([], secs));

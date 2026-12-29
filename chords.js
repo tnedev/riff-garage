@@ -30,8 +30,8 @@
     if (kind === '5') small = power;
     return cache[name] = { name, root: r, kind, say: `${name.replace(/(maj7|m7|sus2|sus4|add9|m|7|5)$/, '')} ${SAY[kind]}`, frets: fr, fingers: fi, barre, n, notes, midi, power, small, fing, rootNote: power[0] };
   }
-  // How a chord is played at each level: 1-2 root note, 3 power chord, 4 three strings, 5-6 the full shape.
-  const atLevel = (name, L) => { const c = chord(name); return { n: L >= 5 ? c.n : L === 4 ? c.small : L === 3 ? c.power : [c.rootNote], strum: L >= 4 && c.kind !== '5', root: c.root }; };
+  // How a chord is played at each level: 1-2 root note, 3 power chord, 4 three strings, 5-6 the full shape. An up strum catches the four thinnest strings.
+  const atLevel = (name, L, up) => { const c = chord(name); return { whole: L >= 5 ? c.n : L === 4 ? c.small : null, n: L >= 5 ? (up && c.kind !== '5' ? c.n.slice(-4) : c.n) : L === 4 ? c.small : L === 3 ? c.power : [c.rootNote], strum: L >= 4 && c.kind !== '5', root: c.root }; };
   const noteName = (m, flat) => (flat ? FLAT : SHARP)[pc(m)];
   // Chord box, drawn at x, y in a w by h area. lit: {s} strings to highlight.
   function draw(c, x, y, w, h, ch, { col = '#f2e6d3', dim = '#b3a28f', dot = '#ffb054', title = true } = {}) {

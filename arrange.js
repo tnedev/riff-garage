@@ -94,10 +94,20 @@
   // Names every chord and joins repeats, so the screen can show "Am, then F".
   const nameChords = (tl, blues) => tl.reduce((o, c) => { const name = c.name || Chords.nameOf(c.m, blues ? '7' : c.third === 3 ? 'm' : c.third === 4 ? '' : '5'), p = o[o.length - 1]; if (p && p.name === name && Math.abs(p.b + p.d - c.b) < .01) p.d += c.d; else o.push({ b: c.b, d: c.d, name }); return o; }, []);
   // Rhythm part made of real chords. Levels: 1 root note once a bar, 2 twice, 3 power chords, 4 three strings, 5 full chords, 6 on every beat.
-  function chordPart(chords, bpb) {
-    const out = [], half = bpb === 4 ? 2 : bpb;
-    for (const c of chords) for (let o = 0; o < c.d - .01; o++) { const bar = Math.abs((c.b + o) / bpb - Math.round((c.b + o) / bpb)) < .01, need = o === 0 || bar ? 1 : bpb === 4 && o % half === 0 ? 2 : 6; out.push({ b: c.b + o, d: Math.min(half, c.d - o), n: Chords.chord(c.name).n, ch: c.name, need }); }
+  // Strums for a list of chords. Level 6 adds the strums between the beats, where the hand comes back up.
+  function chordPart(chords, bpb, bpm = 100) {
+    const out = [], half = bpb === 4 ? 2 : bpb, ups = bpb > 2 && bpm <= 140;
+    for (const c of chords) for (let o = 0; o < c.d - .01; o++) {
+      const at = (c.b + o) / bpb, bar = Math.abs(at - Math.round(at)) < .01, need = o === 0 || bar ? 1 : bpb === 4 && o % half === 0 ? 2 : 6, x = { d: Math.min(half, c.d - o), n: Chords.chord(c.name).n, ch: c.name };
+      out.push({ b: c.b + o, ...x, need }); if (ups && !bar && c.d - o > .9) out.push({ b: c.b + o + .5, ...x, d: .5, need: 6 });
+    }
     return out;
   }
-  const api = { full, twice, ladder, nameChords, chordPart }; if (typeof module !== 'undefined') module.exports = api; else root.Arrange = api;
+  // Which way the picking hand moves: down on the beat, up between beats. With four notes in a beat it goes down, up, down, up.
+  function strokes(notes, bpb) {
+    const near = (x, y) => Math.abs(x - y) < .06, fr = n => { const f = n.b - Math.floor(n.b + .04); return f < 0 ? 0 : f; }, bars = new Map(); for (const n of notes) { const k = Math.floor((n.b + .04) / bpb), l = bars.get(k); l ? l.push(n) : bars.set(k, [n]); }
+    for (const l of bars.values()) { const f = l.map(fr), four = f.some(x => near(x, .25) || near(x, .75)), three = f.some(x => near(x, 1 / 3)); l.forEach((n, i) => { const x = f[i]; n.up = four ? Math.round(x * 4) % 2 === 1 : three ? near(x, 1 / 3) : x > .3; }); }
+    return notes;
+  }
+  const api = { full, twice, ladder, nameChords, chordPart, strokes }; if (typeof module !== 'undefined') module.exports = api; else root.Arrange = api;
 })(this);

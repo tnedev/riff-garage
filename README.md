@@ -10,8 +10,9 @@
 - **Your own music.** Add an MP3 or any other audio file. The game works out the beat and makes a good guess at the chords. The file never leaves your computer.
 - **50 built-in songs** with a full band of recorded drums, bass, guitar and piano.
 - **Real-time note and chord detection.** It adapts to your timing, and to a guitar that is slightly out of tune.
+- **Down and up strokes** shown for every note and strum.
 - **Eases you in.** Start with one note per chord. Strings, power chords and full chords join as you improve.
-- **Guitar school.** 22 lessons on chords, scales and music theory, with tests that listen to your guitar.
+- **Guitar school.** 24 lessons on chords, strumming, scales and music theory, with tests that listen to your guitar.
 - **Tuner and amp simulator** with clean, blues, rock and metal sounds.
 
 | School | Songs |

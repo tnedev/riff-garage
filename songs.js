@@ -237,7 +237,7 @@
     for (const l of s.levels) l.notes.sort((a, b) => a.b - b.b);
     if (s.bars * s.bpb * s.spb < 80) A.twice(s);
     A.full(s); for (const l of s.levels) A.ladder(l.notes, s);
-    s.chords = A.nameChords(s.tl, s.kind === 'Blues'); s.levels.push({ name: 'Chords', hint: 'Real chords with the song on top', notes: A.chordPart(s.chords, s.bpb), backing: true, chords: true });
+    s.chords = A.nameChords(s.tl, s.kind === 'Blues'); s.levels.push({ name: 'Chords', hint: 'Real chords with the song on top', notes: A.chordPart(s.chords, s.bpb, s.bpm), backing: true, chords: true });
     s.length = s.bars * s.bpb * s.spb;
   }
   const api = { SONGS, OPEN, STR };

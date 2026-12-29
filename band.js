@@ -37,7 +37,7 @@
         case 'bass': this.note('bass', e.m, t, len, .15 * v, this.bassBus, { n: this.k = (this.k || 0) + 1 }); return true;
         case 'gtr': case 'chug': { const up = e.up || 7, mute = e.k === 'chug'; [this.rhythmL, this.rhythmR].forEach((bus, side) => { let to = bus; if (mute) { to = this.ctx.createBiquadFilter(); to.frequency.value = 700; to.connect(bus); } (mute ? [0, up] : [0, up, 12]).forEach((i, j) => this.note('gtr', e.m + i, t + side * .008 + j * .004, mute ? Math.min(len, .16) : len, (mute ? .12 : .075) * v, to, { n: side, rel: mute ? .05 : .08 })); }); return true; }
         case 'piano': for (const m of e.ms) this.note('piano', m, t, Math.max(.3, len * .95), .034 * v, this.keysBus, { rel: .18 }); return true;
-        case 'demo': case 'guide': case 'tune': case 'harm': { const bus = e.k === 'tune' ? this.tune : e.k === 'harm' ? this.harm : this.lead, big = e.n.length > 3; e.n.forEach((m, j) => this.note('gtr', m, t + (big ? j * .009 : 0), len * .97, e.n.length > 1 ? .1 / Math.sqrt(e.n.length) : .11, e.k === 'demo' ? this.clean : big && e.k === 'guide' ? this.cleanG : bus, { bend: e.n.length === 1, n: j })); return true; }
+        case 'demo': case 'guide': case 'tune': case 'harm': { const bus = e.k === 'tune' ? this.tune : e.k === 'harm' ? this.harm : this.lead, big = e.n.length > 3; e.n.forEach((m, j) => this.note('gtr', m, t + (big ? (e.up ? e.n.length - 1 - j : j) * .009 : 0), len * .97, e.n.length > 1 ? .1 / Math.sqrt(e.n.length) : .11, e.k === 'demo' ? this.clean : big && e.k === 'guide' ? this.cleanG : bus, { bend: e.n.length === 1, n: j })); return true; }
       }
       return false;
     }

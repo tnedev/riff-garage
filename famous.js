@@ -35,7 +35,7 @@
     const x = sync?.x || 1, spb = sync?.spb || 60 / f.bpm, bpb = f.bpb, loop = f.loop.map(c => ({ ...c, d: c.d * x })), len = loop.reduce((a, c) => a + c.d, 0), total = Math.max(len, Math.floor(((secs || 240) - (sync?.at || 0) - 1) / spb)), tl = [];
     for (let b = 0, i = 0; b < total - .01; i++) { const c = loop[i % loop.length], d = Math.min(c.d, total - b); tl.push({ b, d, name: c.name }); b += d; }
     const chords = Arrange.nameChords(tl);
-    return { ...f, spb, bpb, bars: Math.ceil(total / bpb), length: total * spb, loopLen: len, chords, band: [], sections: [{ name: 'Song', bar: 0, bars: Math.ceil(total / bpb), play: true }], levels: [{ name: 'Chords', hint: chordHint, notes: Arrange.chordPart(chords, bpb), chords: true, backing: true }] };
+    return { ...f, spb, bpb, bars: Math.ceil(total / bpb), length: total * spb, loopLen: len, chords, band: [], sections: [{ name: 'Song', bar: 0, bars: Math.ceil(total / bpb), play: true }], levels: [{ name: 'Chords', hint: chordHint, notes: Arrange.chordPart(chords, bpb, 60 / spb), chords: true, backing: true }] };
   }
   const FAMOUS = L.map(([id, title, by, yt, bpm, loop, diff, whole, bpb = 4]) => ({ id: 'f-' + id, title, by, yt, bpm, diff, whole: !!whole, bpb, kind: 'Famous', loop: loop.split(' ').map(c => { const [name, d] = c.split(':'); Chords.chord(name); return { name, d: +d }; }) }));
   // Turns taps on the beat into a tempo and a starting point. taps: video times. bpm: the usual tempo of the record.

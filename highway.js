@@ -46,11 +46,11 @@
       this.strip(all, pos, rate, spb, flip, bpb);
     }
     strip(ev, pos, rate, spb, flip, bpb) {
-      const [c, W, H] = this.size(this.tab), x0 = Math.min(150, W * .2), pps = 125 / rate, y = s => 14 + (flip ? s : 5 - s) * (H - 28) / 5, X = t => x0 + (t - pos) * pps;
+      const [c, W, H] = this.size(this.tab), x0 = Math.min(150, W * .2), pps = 125 / rate, y = s => 12 + (flip ? s : 5 - s) * (H - 50) / 5, X = t => x0 + (t - pos) * pps;
       for (let s = 0; s < 6; s++) { c.strokeStyle = COL[s] + '66'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, y(s)); c.lineTo(W, y(s)); c.stroke(); }
-      for (let b = Math.ceil((pos - 2 * rate) / spb / bpb) * bpb; X(b * spb) < W; b += bpb) { c.strokeStyle = 'rgba(242,230,211,.3)'; c.beginPath(); c.moveTo(X(b * spb) - 12, 14); c.lineTo(X(b * spb) - 12, H - 14); c.stroke(); }
+      for (let b = Math.ceil((pos - 2 * rate) / spb / bpb) * bpb; X(b * spb) < W; b += bpb) { c.strokeStyle = 'rgba(242,230,211,.3)'; c.beginPath(); c.moveTo(X(b * spb) - 12, 14); c.lineTo(X(b * spb) - 12, H - 38); c.stroke(); }
       c.strokeStyle = '#ffb054'; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, 4); c.lineTo(x0, H - 4); c.stroke(); c.font = '700 15px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      for (const e of ev) { const x = X(e.t); if (x < -20 || x > W + 20 || e.state === 'skip') continue; if (e.state === 'ghost') { c.fillStyle = 'rgba(242,230,211,.35)'; for (const n of e.n) { c.beginPath(); c.arc(x, y(n.s), 3, 0, 7); c.fill(); } continue; } for (const n of e.n) { c.fillStyle = '#1b1511'; c.fillRect(x - 9, y(n.s) - 9, 18, 18); c.fillStyle = e.state === 'hit' ? '#7be08f' : e.state === 'miss' ? '#8a7f76' : '#f2e6d3'; c.fillText(n.f, x, y(n.s) + 1); } }
+      for (const e of ev) { const x = X(e.t); if (x < -20 || x > W + 20 || e.state === 'skip') continue; if (e.state === 'ghost') { c.fillStyle = 'rgba(242,230,211,.35)'; for (const n of e.n) { c.beginPath(); c.arc(x, y(n.s), 3, 0, 7); c.fill(); } continue; } strokeArrow(c, x, H - 15, 20, e.up, e.state === 'wait' ? 1 : .3); for (const n of e.n) { c.fillStyle = '#1b1511'; c.fillRect(x - 9, y(n.s) - 9, 18, 18); c.fillStyle = e.state === 'hit' ? '#7be08f' : e.state === 'miss' ? '#8a7f76' : '#f2e6d3'; c.fillText(n.f, x, y(n.s) + 1); } }
     }
   }
   Object.assign(root, { Highway, STRING_COLORS: COL });
