@@ -1,0 +1,11 @@
+{
+  "name": "riff-garage",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Free guitar game in the browser: play a real guitar along to songs, with note and chord detection, an amp, a tuner and a guitar school.",
+  "license": "MIT",
+  "scripts": {
+    "start": "python3 server.py",
+    "test": "node test_songs.js && node test_chords.js && node test_detector.js && node test_strum.js && node test_strum.js small && node test_wait.js && node test_game.js riff 0"
+  }
+}

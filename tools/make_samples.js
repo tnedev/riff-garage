@@ -1,0 +1,24 @@
+// Builds samples/ from the CC0 recordings at github.com/sfzinstruments (Karoryfer Samples, Versilian Studios).
+// Run: node tools/make_samples.js <folder with the downloaded libraries>
+const { execFileSync: run } = require('child_process'), fs = require('fs'), path = require('path'), D = require('../detector.js'), src = process.argv[2], out = path.join(__dirname, '../samples'), sr = 48000;
+const load = f => { const b = run('ffmpeg', ['-v', 'error', '-i', f, '-ac', '2', '-ar', sr, '-f', 'f32le', '-'], { maxBuffer: 1e9 }), a = new Float32Array(b.buffer, b.byteOffset, b.length / 4), n = a.length / 2, L = new Float32Array(n), R = new Float32Array(n); for (let i = 0; i < n; i++) { L[i] = a[2 * i]; R[i] = a[2 * i + 1]; } return [L, R]; };
+const R0 = 'karoryfer.big-rusty-drums/Samples/', raw = [], named = id => { const x = id.match(/^([A-Ga-g])(b?)(-?\d)/); return { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[x[1].toLowerCase()] - (x[2] ? 1 : 0) + 12 * (+x[3] + 1); }, ls = d => fs.readdirSync(path.join(src, d)).sort(), index = [];
+function save(kind, id, parts, secs, { mono = false, tone = false, v } = {}) {
+  const t = parts.map(([f, g]) => [load(path.join(src, f)), g]), n = Math.min(...t.map(x => x[0][0].length)), ch = [0, 1].map(c => { const y = new Float32Array(n); for (const [x, g] of t) for (let i = 0; i < n; i++) y[i] += x[c][i] * g; return y; }); let pk = 0; for (const c of ch) for (const s of c) pk = Math.max(pk, Math.abs(s));
+  let a = 0; while (a < n && Math.max(Math.abs(ch[0][a]), Math.abs(ch[1][a])) < pk * (tone ? .04 : .06)) a++; a = Math.max(0, a - 96); const len = Math.min(n - a, secs * sr | 0), nc = mono ? 1 : 2, o = new Float32Array(len * nc), fade = Math.min(len, .25 * secs * sr | 0);
+  for (let i = 0; i < len; i++) { const g = .9 / pk * Math.min(1, i / 48, (len - i) / fade); if (mono) o[i] = .5 * (ch[0][a + i] + ch[1][a + i]) * g; else { o[2 * i] = ch[0][a + i] * g; o[2 * i + 1] = ch[1][a + i] * g; } }
+  let m, e = 0; if (tone) { const s = new Float32Array(8192), at = .3 * sr | 0; for (let i = 0; i < 8192; i++) s[i] = mono ? o[at + i] : o[2 * (at + i)]; const p = D.pitch(s, sr, { fmin: 25, threshold: .45 }), w = named(id) + (kind === 'bass' ? -12 : kind === 'piano' ? 12 : 0), q = p ? D.midi(p.freq) - w : 0, c = q - Math.round(q); m = +(w + (p && Math.abs(q - 12 * Math.round(q / 12)) < .6 ? c : 0)).toFixed(3); raw.push(`${id} want ${w} heard ${p ? D.midi(p.freq).toFixed(2) : '-'} -> ${m}`); } const w = Math.min(len, .4 * sr | 0) * nc; for (let i = 0; i < w; i++) e += o[i] * o[i];
+  const file = `${kind}_${id}.ogg`; run('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', sr, '-ac', nc, '-i', '-', '-c:a', 'libopus', '-b:a', mono ? '72k' : '104k', path.join(out, file)], { input: Buffer.from(o.buffer) }); index.push({ k: kind, f: file, ...(m ? { m } : {}), ...(v ? { v } : {}), rms: +Math.sqrt(e / w).toFixed(4) }); return m;
+}
+for (const f of ls(R0 + 'kick_24/kick/kick')) save('kick', f.match(/vl\d+_rr\d/)[0], [[R0 + 'kick_24/kick/kick/' + f, 1], [R0 + 'kick_24/kick/oh/' + f, .5]], .9, { v: /vl12/.test(f) ? 2 : 1 });
+for (const f of ls(R0 + 'snare_14/center/top')) save('snare', f.match(/vl\d+_rr\d/)[0], [[R0 + 'snare_14/center/top/' + f, .8], [R0 + 'snare_14/center/oh/' + f, 1]], .9, { v: /vl10/.test(f) ? 3 : /vl8/.test(f) ? 2 : 1 });
+for (const f of ls(R0 + 'hihat_14/cl/cl')) save('hat', f.match(/vl\d+_rr\d/)[0], [[R0 + 'hihat_14/cl/cl/' + f, 1], [R0 + 'hihat_14/cl/oh/' + f, .7]], .4, { v: /vl5/.test(f) ? 2 : 1 });
+for (const f of ls(R0 + 'hihat_14/ho/oh')) save('open', f.match(/vl\d+_rr\d/)[0], [[R0 + 'hihat_14/ho/oh/' + f, 1]], 1.2);
+for (const f of ls(R0 + 'ride_22/rd/oh')) save('ride', f.match(/vl\d+_rr\d/)[0], [[R0 + 'ride_22/rd/oh/' + f, 1]], 2.4);
+for (const f of ls(R0 + 'crash_17/cr/oh')) save('crash', f.match(/vl\d+_rr\d/)[0], [[R0 + 'crash_17/cr/oh/' + f, 1]], 3.6);
+for (const t of ['tom_14', 'tom_15', 'tom_18', 'tom_22']) for (const f of ls(`${R0}${t}/center/oh`)) save('tom', f.replace('.flac', ''), [[`${R0}${t}/center/cl/${f}`, .8], [`${R0}${t}/center/oh/${f}`, 1]], 1.4, { v: { tom_14: 1, tom_15: 2, tom_18: 3, tom_22: 4 }[t] });
+const G = 'karoryfer.emilyguitar/notes/', B = 'karoryfer.growlybass/sustain/', P = 'Osiris_Piano/UC-Sus/A/', seen = [];
+for (const f of ls(G)) seen.push(f + '=' + save('gtr', f.replace('.wav', '').replace('_f', ''), [[G + f, 1]], 3.8, { mono: true, tone: true }));
+for (const f of ls(B)) seen.push(f + '=' + save('bass', f.replace('.wav', '').replace('_f', ''), [[B + f, 1]], 2.6, { mono: true, tone: true }));
+for (const f of ls(P)) seen.push(f + '=' + save('piano', f.match(/MicA_(.*)_vl2/)[1], [[P + f, 1]], 3, { tone: true }));
+fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify(index)); console.log(raw.join('\n')); console.log(index.length, 'samples', (index.reduce((a, s) => a + fs.statSync(path.join(out, s.f)).size, 0) / 1e6).toFixed(1), 'MB');

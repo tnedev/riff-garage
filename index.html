@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Garage: play guitar in the browser</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header>
+  <strong class="brand">GARAGE</strong>
+  <nav aria-label="Views"><button data-view="play" aria-pressed="true">Play</button><button data-view="school" aria-pressed="false">School</button><button data-view="tuner" aria-pressed="false">Tuner</button><button data-view="amp" aria-pressed="false">Amp</button></nav>
+  <button id="rank" class="rank" aria-haspopup="dialog"><b id="rankname"></b><span class="meter"><i id="rankbar"></i></span></button>
+  <div class="input"><span id="status" role="status">Guitar not connected</span><div class="meter" aria-hidden="true"><i id="lvl"></i></div></div>
+  <button id="connect" class="hot">Connect guitar</button>
+</header>
+<p id="notice" role="alert" hidden></p>
+<main>
+  <section id="view-play">
+    <div class="pick"><button id="choose" class="choose" aria-haspopup="dialog"><b id="title"></b><small id="sub"></small></button><button id="choose2">Change song</button><div id="levels" class="levels"></div></div>
+    <dialog id="list" aria-label="Choose a song"><div class="lhead"><h2>Choose a song</h2><div id="kinds" class="kinds"></div><button id="shut">Close</button></div><div id="mine" hidden><button id="addown" class="hot">Add a song from my computer</button><span id="addsay" role="status"></span><input type="file" id="ownfile" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg" hidden><p class="dim">MP3, M4A, WAV, FLAC or OGG. The game listens to it, finds the beat and the chords, and you play along. The file stays in this browser.</p></div><div id="songs" class="songs"></div></dialog>
+    <dialog id="ranks" aria-label="Your rank"><div class="lhead"><h2>Your rank</h2><p id="rankxp" class="dim"></p><button id="rshut">Close</button></div><ol id="ranklist"></ol><label class="stack">Stage lights <select id="lights"></select></label></dialog>
+    <div class="ladderbar"><div id="ladder" class="ladder" role="group" aria-label="Level"></div><span id="lvname"></span><label class="check inline"><input type="checkbox" id="grow"> Level up as I play</label></div>
+    <div class="duo"><div class="stage">
+      <canvas id="road" aria-label="Notes coming towards you"></canvas>
+      <div class="hud"><div><b id="acc">0</b><span id="accl">points</span></div><div><b id="mult" class="m1">1x</b><span>multiplier</span></div><div><b id="streak">0</b><span>streak</span></div><div id="chordbox"><b id="chord"></b><span id="chordnext"></span></div><div><b id="heard">–</b><span>you're playing</span></div></div>
+      <div id="call" class="call" aria-hidden="true"></div>
+      <div id="card" class="card"></div>
+    </div>
+    <aside id="side" hidden><div id="tube"></div><div id="sync"></div></aside></div>
+    <canvas id="tab" aria-hidden="true"></canvas>
+    <div class="bar"><button id="go" class="hot">Stop</button><button id="again">Restart</button>
+      <div class="modes" role="group" aria-label="Mode"><button data-m="listen">Listen</button><button data-m="wait">Wait for me</button><button data-m="play">Play</button></div>
+      <label>Amp <select id="quick"></select></label>
+      <label>View <select id="look"><option value="easy">Easy to read</option><option value="road">3D highway</option></select></label></div>
+    <details><summary>Practice tools and sound mix</summary><div class="bar"><label>Loop <select id="loop"></select></label><label>Speed <input id="speed" type="range" min="40" max="110" step="5"><output id="speedv"></output></label></div><div class="grid" id="mix"></div></details>
+  </section>
+  <section id="view-school" hidden><div class="school"><nav id="lessons" aria-label="Lessons"></nav><article id="lesson"></article></div></section>
+  <section id="view-tuner" hidden>
+    <div class="tuner"><div id="tnote">–</div><div class="dial" aria-hidden="true"><i id="needle"></i><span>flat</span><span>in tune</span><span>sharp</span></div><p id="ttext" role="status">Play one string at a time. Rest your hand on the others.</p></div>
+    <div id="strings" class="strings"></div>
+    <p class="dim">The game remembers these readings, so it can still follow you if a string is slightly off. Anything over 40 cents is worth fixing.</p>
+  </section>
+  <section id="view-amp" hidden>
+    <div id="presets" class="presets"></div>
+    <div class="panel"><div class="grid" id="knobs"></div></div>
+    <div class="grid two"><div><h2>Listening</h2><label class="check"><input type="checkbox" id="monitor"> Hear my guitar through the computer</label>
+      <label class="check"><input type="checkbox" id="guard"> Stop feedback from the speakers</label><p class="dim" id="ducked" role="status">Turn this off only when you use headphones, for longer sustain.</p>
+      <label class="stack">Play sound on <select id="out"></select></label><p class="dim" id="delay"></p></div>
+      <div><h2>Guitar signal</h2><label class="check"><input type="checkbox" id="auto"> Set the input boost automatically</label><label class="stack">Guitar input <select id="in"></select></label><div id="sig"></div></div></div>
+  </section>
+</main>
+<script src="detector.js"></script><script src="chords.js"></script><script src="arrange.js"></script><script src="songs.js"></script><script src="famous.js"></script><script src="deck.js"></script><script src="own.js"></script><script src="lessons.js"></script><script src="scorer.js"></script><script src="amp.js"></script><script src="band.js"></script><script src="highway.js"></script><script src="reader.js"></script><script src="app.js"></script><script src="school.js"></script>
+</body></html>

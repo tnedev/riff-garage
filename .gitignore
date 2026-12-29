@@ -1,0 +1,5 @@
+# recordings of your own playing stay on your computer
+last_*
+signal-test.html
+.DS_Store
+__pycache__/
